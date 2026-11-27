@@ -1,0 +1,173 @@
+<Window x:Class="AzStorageZilla.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:AzStorageZilla"
+    Title="AzStorageZilla">
+    <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
+    <ContentControl x:Name="Surface" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <Grid x:Name="Root">
+            <Grid.Resources>
+                <DataTemplate x:Key="BlobTemplate" x:DataType="local:BlobRow">
+                    <Grid Height="32" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="3*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="170" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Size}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind Modified}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                </DataTemplate>
+                <DataTemplate x:Key="EntityTemplate" x:DataType="local:EntityRow">
+                    <Grid Height="32" ColumnSpacing="12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="170" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="{x:Bind PartitionKey}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind RowKey}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind Modified}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                </DataTemplate>
+            </Grid.Resources>
+            <Grid.RowDefinitions><RowDefinition Height="40" /><RowDefinition Height="*" /><RowDefinition Height="30" /></Grid.RowDefinitions>
+            <Grid x:Name="AppTitleBar" Padding="14,0,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Image x:Name="TitleBarIcon" Width="20" Height="20" />
+                    <TextBlock Text="AzStorageZilla" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Border x:Name="TitleGroupBadge" CornerRadius="4" Padding="8,2" Visibility="Collapsed">
+                        <TextBlock x:Name="TitleGroupText" FontSize="11" FontWeight="Bold" />
+                    </Border>
+                    <TextBlock x:Name="TitleContext" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="300" MinWidth="250" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Grid Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                      BorderThickness="0,1,1,0" CornerRadius="0,8,0,0" Padding="4,8,4,4">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid Padding="8,0,0,4">
+                        <TextBlock Text="Storage accounts" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Style="{StaticResource IconButtonStyle}" Click="AddConnection_Click" ToolTipService.ToolTip="Add storage account to the selected group"
+                                    AutomationProperties.Name="Add storage account">
+                                <FontIcon Glyph="&#xE710;" FontSize="14" />
+                            </Button>
+                            <Button Style="{StaticResource IconButtonStyle}" Click="AddGroup_Click" ToolTipService.ToolTip="New group" AutomationProperties.Name="New group">
+                                <FontIcon Glyph="&#xE8F4;" FontSize="14" />
+                            </Button>
+                            <Button Style="{StaticResource IconButtonStyle}" Click="Refresh_Click" ToolTipService.ToolTip="Refresh selected folder or resource" AutomationProperties.Name="Refresh">
+                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                            </Button>
+                            <Button Style="{StaticResource IconButtonStyle}" ToolTipService.ToolTip="Edit or remove the selected group or account" AutomationProperties.Name="Group and account options">
+                                <Button.Flyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Text="Edit group" Click="EditGroup_Click" />
+                                        <MenuFlyoutItem Text="Remove group" Click="RemoveGroup_Click" />
+                                        <MenuFlyoutSeparator />
+                                        <MenuFlyoutItem Text="Edit account" Click="EditConnection_Click" />
+                                        <MenuFlyoutItem Text="Remove account" Click="RemoveConnection_Click" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                                <FontIcon Glyph="&#xE712;" FontSize="14" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <TreeView x:Name="Explorer" Grid.Row="1" SelectionChanged="Explorer_SelectionChanged" Expanding="Explorer_Expanding">
+                        <TreeView.ItemTemplate>
+                            <DataTemplate x:DataType="TreeViewNode">
+                                <TreeViewItem Content="{x:Bind Content}" AutomationProperties.Name="{Binding Content.Tag}" />
+                            </DataTemplate>
+                        </TreeView.ItemTemplate>
+                    </TreeView>
+                    <Grid Grid.Row="2" Padding="8,8,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                        <TextBlock Margin="0,0,36,0" TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="Expand an account, then select a container or table." />
+                        <Button HorizontalAlignment="Right" Style="{StaticResource IconButtonStyle}" Click="About_Click"
+                                ToolTipService.ToolTip="About AzStorageZilla" AutomationProperties.Name="About AzStorageZilla">
+                            <FontIcon Glyph="&#xE946;" FontSize="14" />
+                        </Button>
+                    </Grid>
+                </Grid>
+
+                <Grid Grid.Column="1">
+                    <StackPanel x:Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" MaxWidth="440">
+                        <Image x:Name="WelcomeArt" Width="128" Height="128" HorizontalAlignment="Center" />
+                        <TextBlock Text="Nothing open" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+                        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="Add a storage account, then expand it in the explorer and select a blob container or table." />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                            <Button Content="Add account" Style="{StaticResource AccentButtonStyle}" Click="AddConnection_Click" />
+                            <Button Content="New group" Click="AddGroup_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Grid x:Name="Workspace" Visibility="Collapsed">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <Grid x:Name="Toolbar" Padding="14,10" BorderThickness="0,3,0,0" ColumnSpacing="8">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock x:Name="WorkspaceTitle" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                <TextBlock x:Name="WorkspaceSubtitle" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                            <Border x:Name="ReadOnlyBadge" Grid.Column="1" Padding="8,3" CornerRadius="4" VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock x:Name="ReadOnlyText" Text="READ-ONLY" FontSize="11" FontWeight="Bold" />
+                            </Border>
+                        </Grid>
+                        <Grid Grid.Row="1" Padding="14,0,14,10" RowSpacing="8">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button x:Name="AddItem" Style="{StaticResource AccentButtonStyle}" Click="AddItem_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE710;" FontSize="13" /><TextBlock x:Name="AddText" Text="Upload" /></StackPanel>
+                                </Button>
+                                <Button x:Name="OpenItem" Style="{StaticResource IconButtonStyle}" Click="OpenItem_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE896;" FontSize="13" /><TextBlock x:Name="OpenText" Text="Download" /></StackPanel>
+                                </Button>
+                                <Button x:Name="CopyItem" Style="{StaticResource IconButtonStyle}" Click="CopyItem_Click" AutomationProperties.Name="Copy to another container">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8C8;" FontSize="13" /><TextBlock Text="Copy to..." /></StackPanel>
+                                </Button>
+                                <Button x:Name="DeleteItem" Style="{StaticResource IconButtonStyle}" Click="DeleteItem_Click" AutomationProperties.Name="Delete item">
+                                    <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE74D;" FontSize="13" /><TextBlock Text="Delete item" /></StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource IconButtonStyle}" Click="Refresh_Click" ToolTipService.ToolTip="Refresh" AutomationProperties.Name="Refresh">
+                                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                </Button>
+                                <AppBarSeparator />
+                                <Button x:Name="CreateResource" Style="{StaticResource IconButtonStyle}" Content="Create container" Click="CreateResource_Click" />
+                                <Button x:Name="DeleteResource" Style="{StaticResource IconButtonStyle}" Content="Delete container" Click="DeleteResource_Click" />
+                            </StackPanel>
+                            <StackPanel x:Name="FilterPanel" Grid.Row="1" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                                <TextBox x:Name="Filter" Width="340" PlaceholderText="OData filter (e.g. PartitionKey eq '...')" KeyDown="Filter_KeyDown" />
+                                <Button Content="Apply filter" Click="ApplyFilter_Click" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Row="2" Margin="14,0,14,12">
+                            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <Border CornerRadius="4" BorderThickness="1" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}">
+                                <Grid>
+                                    <Grid.RowDefinitions><RowDefinition Height="32" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                                    <Grid x:Name="ColumnHeaders" Padding="16,0,12,0" ColumnSpacing="12" BorderThickness="0,0,0,1"
+                                          BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="3*" /><ColumnDefinition Width="100" /><ColumnDefinition Width="170" /></Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="ColumnOne" Text="Name" Style="{StaticResource ColumnHeaderStyle}" />
+                                        <TextBlock x:Name="ColumnTwo" Grid.Column="1" Text="Size" Style="{StaticResource ColumnHeaderStyle}" />
+                                        <TextBlock Grid.Column="2" Text="Last modified" Style="{StaticResource ColumnHeaderStyle}" />
+                                    </Grid>
+                                    <ListView x:Name="Items" Grid.Row="1" SelectionMode="Multiple" SelectionChanged="Items_SelectionChanged"
+                                              HorizontalContentAlignment="Stretch" />
+                                    <TextBlock x:Name="ItemHint" Grid.Row="1" Margin="20" TextWrapping="Wrap" IsHitTestVisible="False"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,8,0,0">
+                                <Button x:Name="Next" Content="Next page" Click="Next_Click" IsEnabled="False" />
+                                <TextBlock x:Name="PageSummary" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Grid>
+            <Grid x:Name="StatusBar" Grid.Row="2" Padding="12,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBlock x:Name="Status" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="StatusContext" Grid.Column="1" VerticalAlignment="Center" FontSize="12" />
+            </Grid>
+        </Grid>
+    </ContentControl>
+</Window>
