@@ -48,15 +48,16 @@ public sealed partial class MainWindow
             Source = new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "AboutArt.png"))),
             Width = 160, Height = 160, HorizontalAlignment = HorizontalAlignment.Center
         };
-        var panel = new StackPanel { Width = 420, Spacing = 10 };
-        panel.Children.Add(image);
-        panel.Children.Add(new TextBlock
+        var overview = new StackPanel { Width = 220, Spacing = 10 };
+        var panel = new StackPanel { Spacing = 10 };
+        overview.Children.Add(image);
+        overview.Children.Add(new TextBlock
         {
             Text = "AzStorageZilla", Style = (Style)Application.Current.Resources["TitleTextBlockStyle"],
             HorizontalAlignment = HorizontalAlignment.Center
         });
-        panel.Children.Add(new TextBlock { Text = $"Version {CurrentVersionText}", HorizontalAlignment = HorizontalAlignment.Center });
-        panel.Children.Add(new TextBlock
+        overview.Children.Add(new TextBlock { Text = $"Version {CurrentVersionText}", HorizontalAlignment = HorizontalAlignment.Center });
+        overview.Children.Add(new TextBlock
         {
             Text = "A lightweight Azure storage explorer with colour-coded accounts, blob and table management, and cross-account copying.",
             TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap
@@ -66,15 +67,23 @@ public sealed partial class MainWindow
         {
             Content = $"github.com/{UpdateService.Repo}", NavigateUri = new Uri($"https://github.com/{UpdateService.Repo}"), Padding = new Thickness(0)
         });
-        var about = new ScrollViewer { Content = panel, MaxHeight = 600 };
+        var layout = new Grid { ColumnSpacing = 24, Width = Math.Min(900, Math.Max(0, Root.XamlRoot.Size.Width - 96)) };
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(panel, 1);
+        layout.Children.Add(overview);
+        layout.Children.Add(panel);
+        var about = new ScrollViewer { Content = layout };
         var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, Content = about, CloseButtonText = "Close" };
+        dialog.Resources["ContentDialogMaxWidth"] = 1000.0;
+        dialog.Resources["ContentDialogMaxHeight"] = Math.Max(0, Root.XamlRoot.Size.Height - 48);
         var result = new TextBlock { TextWrapping = TextWrapping.Wrap };
         var check = new Button { Content = "Check for updates" };
         var notes = new Button { Content = "Release notes" };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         buttons.Children.Add(check); buttons.Children.Add(notes);
         panel.Children.Add(buttons); panel.Children.Add(result);
-        notes.Click += (_, _) => dialog.Content = ReleaseNotesContent(() => dialog.Content = about);
+        notes.Click += (_, _) => dialog.Content = ReleaseNotesContent(() => dialog.Content = about, layout.Width);
         UpdateInfo? found = null;
         using var checkCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var open = true;
@@ -101,9 +110,9 @@ public sealed partial class MainWindow
         if (found is not null && !_lifetime.IsCancellationRequested) await OfferUpdateAsync(found);
     }
 
-    private static ScrollViewer ReleaseNotesContent(Action back)
+    private static ScrollViewer ReleaseNotesContent(Action back, double width)
     {
-        var panel = new StackPanel { Width = 420, Spacing = 8 };
+        var panel = new StackPanel { Width = width, Spacing = 8 };
         var backButton = new HyperlinkButton { Content = "Back to About", Padding = new Thickness(0) };
         backButton.Click += (_, _) => back();
         panel.Children.Add(backButton);
@@ -123,7 +132,7 @@ public sealed partial class MainWindow
         {
             panel.Children.Add(new TextBlock { Text = $"Couldn't read release notes: {ex.Message}", TextWrapping = TextWrapping.Wrap });
         }
-        return new ScrollViewer { Content = panel, MaxHeight = 600 };
+        return new ScrollViewer { Content = panel };
     }
 
     private async Task OfferUpdateAsync(UpdateInfo update)
